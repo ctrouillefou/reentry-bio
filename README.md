@@ -87,4 +87,4 @@ no oxidative chemistry. Spore D/z parameters are representative values [19].
 
 ## Licence
 
-GPL-v3 (see `LICENSE`).
+MIT (see `LICENSE`).
