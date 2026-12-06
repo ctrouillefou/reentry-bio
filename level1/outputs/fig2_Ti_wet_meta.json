@@ -1,0 +1,37 @@
+{
+  "model": "REENTRY-BIO Level 1 (0-D, Arrhenius)",
+  "version": "1.1 (corrections Phoenix)",
+  "date": "2026-12-06 04:31:04",
+  "material": "Ti",
+  "spore_mode": "wet",
+  "grid": "60x60",
+  "q_range_kWm2": [
+    100,
+    500
+  ],
+  "d_range_mm": [
+    0,
+    20
+  ],
+  "tau_s": 30.0,
+  "Ea_pyro_Jmol": 238000.0,
+  "A_pyro_s": 10000000000000.0,
+  "spore_kinetics": {
+    "wet": {
+      "D121_s": 18.0,
+      "z_C": 10.0,
+      "Ea_Jmol": 297405.34583921655
+    },
+    "dry": {
+      "D160_s": 90.0,
+      "z_C": 20.0,
+      "Ea_Jmol": 179585.9476304021
+    }
+  },
+  "references": {
+    "pyrolysis": "Antal & V\u00e1rhegyi 1998, doi:10.1021/ie970144v",
+    "spores": "Setlow 2006, doi:10.1111/j.1365-2672.2005.02736.x",
+    "reentry": "[1] Murphy 2023, [2] Barker 2026, [16] Horneck 2010",
+    "viability": "[9] Mileikowsky 2000, [10] Nicholson 2000"
+  }
+}
