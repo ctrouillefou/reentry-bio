@@ -1,0 +1,12 @@
+{
+  "model": "Level2 FiPy vs Level1 0-D",
+  "nx": 200,
+  "t_end": 90.0,
+  "dt": 0.2,
+  "q_range_kWm2": [
+    100,
+    500
+  ],
+  "L_mm": 20,
+  "date": "2026-12-07 14:59:26"
+}
