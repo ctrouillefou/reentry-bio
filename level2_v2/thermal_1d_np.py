@@ -64,7 +64,7 @@ def _k_rate(kin, T):
     return np.log(10) / p['D_ref'] * 10**((T - p['T_ref']) / p['z'])
 
 def solve(q_peak, mat, kin, eps=0.8, L=0.06, nx=400, t_end=T_END, dt=0.1,
-          n_picard=3, snap_times=None):
+          n_picard=3, snap_times=None, track_depths=None):
     """Conduction 1-D + dégradation. Retourne un dict de résultats."""
     K, RHO_CP = MATERIALS[mat]['k'], MATERIALS[mat]['rho_cp']
     dx = L / nx
@@ -75,6 +75,10 @@ def solve(q_peak, mat, kin, eps=0.8, L=0.06, nx=400, t_end=T_END, dt=0.1,
     Tmax = T.copy()
     F = np.zeros(nx)        # dose cinétique par cellule : F = ∫ k(T) dt, S = exp(−F)
     snaps = {}              # profils T(x) aux instants demandés
+    xg = (np.arange(nx) + 0.5) * dx
+    if track_depths is not None:
+        tidx = np.array([int(np.argmin(np.abs(xg - d))) for d in track_depths])
+        t_tr, T_tr = [], []
     E_abs = 0.0    # énergie absorbée (eps*q_inc)
     E_rad = 0.0    # énergie re-rayonnée
     E_in  = 0.0    # énergie conduite dans le solide
@@ -110,6 +114,9 @@ def solve(q_peak, mat, kin, eps=0.8, L=0.06, nx=400, t_end=T_END, dt=0.1,
             for st in snap_times:
                 if abs(t - st) < 0.6 * dt:
                     snaps[float(st)] = T.copy()
+        if track_depths is not None:
+            T_tr.append(T[tidx].copy())
+            t_tr.append(t)
         Tmax = np.maximum(Tmax, T)
         t += dt
     E_stored = RHO_CP * dx * np.sum(T - T0)
@@ -129,6 +136,8 @@ def solve(q_peak, mat, kin, eps=0.8, L=0.06, nx=400, t_end=T_END, dt=0.1,
             'closure': closure, 'resid_J': float(E_in - E_stored),
             'T_final_back': float(T[-1]), 'x': x, 'chi': chi, 'Tmax': Tmax,
             'F': F, 'snaps': snaps,
+            'T_track': (np.array(t_tr), np.array(T_tr)) if track_depths is not None else None,
+            'track_depths': track_depths,
             'params': {'version': VERSION, 'date': time.strftime('%Y-%m-%d %H:%M:%S'),
                        'q_peak': q_peak, 'mat': mat, 'kin': kin, 'eps': eps,
                        'L': L, 'nx': nx, 't_end': t_end, 'dt': dt}}

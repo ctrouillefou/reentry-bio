@@ -32,8 +32,8 @@ for r, c, lab in ((r_ss, '#0072B2', 'SS'), (r_ti, '#D55E00', 'Ti')):
     ax.semilogy(r['x']*1e3, r['F'], color=c, label=lab)
 ax.axhline(np.log(2), color='k', ls='--', lw=0.8, label='$F$ = ln 2  ($S$ = 0.5)')
 ax.set_xlim(0, 25); ax.set_ylim(1e-9, 1e3)
-ax.set_xlabel('Depth (mm)'); ax.set_ylabel('Thermal dose $F = \\int k(T)\\,dt$')
-ax.set_title('(b) Integrated thermal dose'); ax.legend(fontsize=7)
+ax.set_xlabel('Depth (mm)'); ax.set_ylabel('$F = \\ln(10)\\int dt/D(T)$')
+ax.set_title('(b) Integrated thermal dose (spores)'); ax.legend(fontsize=7)
 ax.grid(alpha=0.3)
 
 ax = axes[1, 0]

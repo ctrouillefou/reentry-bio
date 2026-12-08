@@ -6,8 +6,14 @@
 - `thermal_1d_fipy.py` : même physique en FiPy (terme source implicite + Picard),
   exécuté localement et sur la VM Google Cloud. Cross-check : accord ≤ 0,1 %
   sur d50 (4,591–4,599 mm pour SS humide q=300 ; 12,355 vs 12,36 ; 9,11 vs 9,12).
+- `phase3AB_checks.py` : contrôles permanents — 3A cohérence de la dose
+  (|S − e^(−F)| < 10⁻¹³) et 3B test champ par champ ΔT = T_L1 − T_L2
+  (borne L1 vérifiée sur x ≤ 25 mm ; échec ponctuel près du fond adiabatique
+  pour Ti à temps tardifs, sans effet sur les fronts).
 - `level1_convolution.py` : Level 1 de référence — conduction semi-infinie
-  pilotée par le flux absorbé, sans pertes → borne sup de T(x,t) ⇒ S borne inf.
+  pilotée par le flux absorbé, sans pertes → borne sup de T(x,t) sur le
+  domaine de comparaison vérifié (correction analytique du dernier
+  sous-intervalle d'intégration incluse).
 - `phase2b_campaign.py` : convergence spatiale (100/200/400/800), temporelle
   (dt 0,4→0,05 s), domaine (30–80 mm), bilans d'énergie, grille de référence,
   sensibilité ε. Sorties dans `results/`.

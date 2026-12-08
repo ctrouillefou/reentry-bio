@@ -8,6 +8,7 @@
 # ============================================================================
 
 import numpy as np
+from scipy.special import erfc
 
 R_GAS, SIGMA, T0 = 8.314, 5.67e-8, 293.15
 T_PEAK, SIGMA_T, T_END = 45.0, 15.0, 90.0
@@ -38,12 +39,21 @@ def T_hist(d, q_peak, mat, eps=0.8, n=240):
     alpha = MATERIALS[mat]['alpha']
     t = np.linspace(0, T_END, n)
     T = np.full(n, T0)
+    h = t[1] - t[0]
     for i in range(1, n):
         tpr = t[:i]
         tau = t[i] - tpr
         qv = eps * q_peak * np.exp(-((tpr - T_PEAK) / SIGMA_T)**2)
         kern = np.exp(-d**2 / (4 * alpha * tau)) / np.sqrt(np.pi * alpha * tau)
         T[i] = T0 + np.trapezoid(qv * kern / rho_cp, tpr)
+        # dernier sous-intervalle [t-h, t] — singularité intégrable en 1/sqrt(tau)
+        # ∫_0^h tau^(-1/2) e^(-a/tau) dtau = 2√h·e^(-a/h) − 2√(πa)·erfc(√(a/h))
+        a = d**2 / (4 * alpha)
+        u = np.sqrt(a / h)
+        corr = eps * q_peak * np.exp(-((t[i] - T_PEAK) / SIGMA_T)**2) / rho_cp \
+            * (2 * np.sqrt(h) / np.sqrt(np.pi * alpha) * np.exp(-a / h)
+               - (d / alpha) * erfc(u))
+        T[i] += corr
     return t, T
 
 def S(q_peak, d, mat, kin, eps=0.8, n=240):

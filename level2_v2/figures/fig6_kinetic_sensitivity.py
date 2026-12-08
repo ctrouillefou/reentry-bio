@@ -33,10 +33,13 @@ cs = ax.contour(D_refs, zs, D50, levels=[2, 4, 6, 10, 15, 25], colors='w',
 ax.clabel(cs, fmt='%d mm', fontsize=7)
 ax.plot(18.0, 10.0, 'r*', ms=13, label='Nominal [10]:\n$D_{121}$=18 s, $z$=10 °C')
 ax.set_xscale('log')
-ax.set_xlabel('$D_{ref}$ (s) at 121 °C')
+ax.set_xlabel('$D_{ref}$ (s) at $T_{ref}$ = 121 °C (wet heat)')
 ax.set_ylabel('$z$ (°C)')
-ax.set_title('$d_{50}$ (mm) — SS, wet spores, $q_{inc}$ = 300 kW/m²\n'
-             '(Level 1 convolution, ε = 0.8)')
+ax.set_title('Sensitivity of spore survival depth to reference\n'
+             'decimal-reduction time and temperature sensitivity\n'
+             '(wet heat, $T_{ref}$ = 121 °C; SS, $q_{inc}$ = 300 kW/m²,\n'
+             'ε = 0.8; Level 1 convolution; $D_{ref}$ and $z$ varied\n'
+             'independently)')
 ax.legend(fontsize=7, loc='lower left')
 fig.colorbar(im, label='$d_{50}$ (mm)')
 plt.tight_layout()
