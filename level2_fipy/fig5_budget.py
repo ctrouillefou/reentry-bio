@@ -41,16 +41,17 @@ def main():
     colors = ['#0072B2', '#009E73', '#E69F00', '#D55E00']  # Okabe-Ito
     bars = ax.bar(range(len(names)), M_bio, color=colors, alpha=0.85)
     ax.set_yscale('log')
+    ax.set_ylim(1e-3, 1)  # échelle log jusqu'à 1e-3 pour éviter le chevauchement
     ax.set_ylabel('$M_{bio}$ (kg yr$^{-1}$)')
     ax.set_xticks(range(len(names)))
     ax.set_xticklabels(names, fontsize=7)
     ax.set_title('Returned biological mass budget $M_{bio}$ (2029 projection)')
     ax.grid(axis='y', alpha=0.3, which='both')
 
-    # Annotations
+    # Annotations (sous les barres pour éviter le chevauchement avec le titre)
     for b, v in zip(bars, M_bio):
-        ax.text(b.get_x() + b.get_width()/2, v*1.4, f'{v:.1f}',
-                ha='center', fontsize=7)
+        ax.text(b.get_x() + b.get_width()/2, v*0.5, f'{v:.2f}',
+                ha='center', va='top', fontsize=7, color='white')
 
     plt.tight_layout()
     plt.savefig('fig5_Mbio_budget.png', dpi=300, bbox_inches='tight')

@@ -45,11 +45,28 @@ def survival_0d(q_peak, d, mat, kinetics='pyrolysis', n_time=200):
 # Seuil FiPy : profondeur où χ > 0.5 à t_end (fraction volumique survivante)
 # ----------------------------------------------------------------------------
 def survival_fipy(q_peak, L, mat, kinetics, nx, t_end, dt):
-    """Retourne la fraction du volume avec χ > 0.5 (≈ S du budget Eq. 1)."""
+    """Retourne la profondeur du front de survie d50 = x où χ(x) = 0.5 à t_end,
+    par interpolation linéaire du profil (None si pas de croisement), ainsi que
+    la fraction volumique survivante S_vol."""
     x, times, T_hist, chi_hist = run_reactive(q_peak, mat, L, nx, t_end, dt,
                                               kinetics)
     chi_end = chi_hist[-1]
-    return float((chi_end > 0.5).mean()), x, chi_end
+    S_vol = float((chi_end > 0.5).mean())
+    # Vrai front : première profondeur où χ passe au-dessus de 0.5
+    # (χ croît avec x : surface dégradée, profondeur protégée)
+    above = chi_end > 0.5
+    if above.any() and (~above).any():
+        i0 = np.argmax(above)          # première cellule au-dessus
+        i1 = i0 - 1                     # dernière cellule en-dessous
+        # interpolation linéaire entre (x[i1], χ[i1]) et (x[i0], χ[i0])
+        x0, x1 = x[i1], x[i0]
+        c0, c1 = chi_end[i1], chi_end[i0]
+        d50 = x0 + (0.5 - c0) * (x1 - x0) / (c1 - c0)
+    elif above.all():
+        d50 = 0.0                       # tout survit
+    else:
+        d50 = None                      # rien ne survit
+    return d50, S_vol, x, chi_end
 
 # ----------------------------------------------------------------------------
 # Balayage
@@ -76,18 +93,22 @@ def main():
     for mat in mats:
         for kin in kinetics:
             print(f"--- {mat} / {kin} ---")
-            # FiPy : fraction volumique survivante
-            S_fipy = np.zeros(args.n_q)
+            # FiPy : vrai front d50 (profondeur où χ = 0.5)
+            S_fipy  = np.zeros(args.n_q)   # fraction volumique (info)
+            d50_fipy = np.full(args.n_q, np.nan)  # vrai front
             for j, q in enumerate(q_grid):
-                S_fipy[j], _, _ = survival_fipy(q, L, mat, kin,
-                                                args.nx, args.t_end, args.dt)
-                print(f"  q={q/1e3:5.0f} kW/m²  S_fipy={S_fipy[j]:.3f}")
+                d50, S_vol, _, _ = survival_fipy(q, L, mat, kin,
+                                                 args.nx, args.t_end, args.dt)
+                S_fipy[j]   = S_vol
+                d50_fipy[j] = d50 if d50 is not None else np.nan
+                print(f"  q={q/1e3:5.0f} kW/m²  d50={d50_fipy[j]*1e3 if d50 is not None else float('nan'):5.1f} mm  S_vol={S_vol:.3f}")
             # 0-D : profondeur de seuil d50 puis fraction équivalente
             S_0d = np.zeros((args.n_d, args.n_q))
             for i, d in enumerate(d_grid):
                 for j, q in enumerate(q_grid):
                     S_0d[i, j] = survival_0d(q, d, mat, kin)
-            results[(mat, kin)] = {'S_fipy': S_fipy, 'S_0d': S_0d}
+            results[(mat, kin)] = {'S_fipy': S_fipy, 'd50_fipy': d50_fipy,
+                                   'S_0d': S_0d}
     print(f"Temps total : {time.time()-t0:.0f} s")
 
     # ------------------------------------------------------------------
@@ -102,13 +123,10 @@ def main():
                                cmap='viridis', vmin=0, vmax=1, shading='nearest')
             ax.contour(q_grid/1e3, d_grid*1e3, S_0d,
                        levels=[0.5], colors='w', linewidths=1.2)
-            # Marqueurs FiPy : fraction volumique > 0.5 → seuil approximatif
-            S_fipy = results[(mat, kin)]['S_fipy']
-            # FiPy donne une fraction volumique ; on la convertit en profondeur
-            # équivalente : d_eq = L × (1 − S_fipy) (front de survie)
-            d_eq = L * (1 - S_fipy) * 1e3
+            # Marqueurs FiPy : vrai front d50 (interpolation χ=0.5)
+            d_eq = results[(mat, kin)]['d50_fipy'] * 1e3   # mm
             ax.plot(q_grid/1e3, d_eq, 'rs--', ms=4, lw=1.2,
-                    label='FiPy front (1−S_vol)')
+                    label='FiPy front ($\\chi$=0.5)')
             ax.set_title(f'{mat} — {"organic" if kin=="pyrolysis" else "spores"}',
                          fontsize=10)
             ax.legend(fontsize=7, loc='lower right')

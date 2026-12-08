@@ -59,7 +59,7 @@ def main():
         ax.grid(alpha=0.3)
         ax.set_ylim(0, 22)
     axes[0].set_ylabel('Survival front $d_{50}$ (mm)')
-    axes[0].legend(fontsize=7, loc='lower right')
+    axes[0].legend(fontsize=7, loc='upper left')
 
     plt.tight_layout()
     plt.savefig('fig4_L1_vs_L2.png', dpi=300, bbox_inches='tight')
