@@ -41,7 +41,7 @@ def main():
     colors = ['#0072B2', '#009E73', '#E69F00', '#D55E00']  # Okabe-Ito
     bars = ax.bar(range(len(names)), M_bio, color=colors, alpha=0.85)
     ax.set_yscale('log')
-    ax.set_ylim(1e-3, 1)  # échelle log jusqu'à 1e-3 pour éviter le chevauchement
+    ax.set_ylim(1e-3, 1e-1)  # échelle log entre 10⁻³ et 10⁻¹
     ax.set_ylabel('$M_{bio}$ (kg yr$^{-1}$)')
     ax.set_xticks(range(len(names)))
     ax.set_xticklabels(names, fontsize=7)
