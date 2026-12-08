@@ -1,3 +1,7 @@
+# ⚠️ SUPERSÉDÉ (2026-12-08) — voir thermal_conventions_v2.md (v2.1)
+# Les cinétiques D/z attribuées à Setlow 2006 et le couple (238 kJ/mol ; 10¹³ s⁻¹)
+# attribué à Antal & Várhegyi 1998 y sont corrigés (sources vérifiées : Nicholson 2000,
+# Antal 1998 Table 1).
 # params_level1.md — PARAMÈTRES CONSOLIDÉS DU MODÈLE NIVEAU 1 (0-D, Arrhenius) — v3.1
 # Statut : valeurs vérifiées dans les PDF sources (session 2026-12-06)
 

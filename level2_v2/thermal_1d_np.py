@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+# ============================================================================
+# REENTRY-BIO — Level 2 — Conduction 1-D transitoire implicite (backward Euler)
+# Implémentation tridiagonale de RÉFÉRENCE, indépendante de FiPy.
+# Convention verrouillée : thermal_conventions_v2.md (v2.1, 2026-12-08).
+#
+# BC gauche (Robin grise) : q_cond = eps*q_inc(t) - eps*sig*(Ts^4 - T_amb^4)
+#   surface grise (Kirchhoff), linéarisation Picard, demi-cellule implicite
+# BC droite : adiabatique (flux nul)
+# Cinétiques : pyrolyse Arrhenius ; spores D/z DIRECT (pas de conversion A/Ea)
+# Sorties : d50 (interpolation), Ts_max, Tmax(x), bilan d'énergie, CSV/JSON
+# ============================================================================
+
+import numpy as np
+import json
+import time
+from pathlib import Path
+
+VERSION = "thermal_1d_np v1.0 (Phase 2B, conventions v2.1)"
+
+# --- constantes -------------------------------------------------------------
+R_GAS  = 8.314
+SIGMA  = 5.67e-8
+T0     = 293.15          # K, température initiale ET ambiante (conservatif)
+
+# --- scénario (verrouillé) ---------------------------------------------------
+T_PEAK, SIGMA_T, T_END = 45.0, 15.0, 90.0
+
+# --- matériaux ---------------------------------------------------------------
+MATERIALS = {
+    'SS': {'k': 16.2,  'rho_cp': 4.0e6, 'alpha': 4.0e-6, 'name': 'Stainless steel 304'},
+    'Ti': {'k': 21.9,  'rho_cp': 2.4e6, 'alpha': 9.0e-6, 'name': 'Titanium'},
+    'Al': {'k': 167.0, 'rho_cp': 2.4e6, 'alpha': 7.0e-5, 'name': 'Aluminium alloy'},
+}
+
+# --- cinétiques (v2.1 : sources corrigées) ------------------------------------
+# pyrolysis : Ea=236 kJ/mol, A=10^17.9 s^-1 — Antal & Varhegyi 1998, Table 1
+#             p. 1270 (Avicel PH-105, évaluation simultanée, log A = 17.7-18.2)
+# wet  : D121 = 18 s, z = 10 °C — Nicholson et al. 2000, MMBR 64:548-572,
+#        Fig. 1 p. 552 (données Fox & Eder 1969), B. subtilis 5230
+# dry_a: D160 = 90 s, z = 20 °C — à confirmer (ISO 11138-4, B. atrophaeus)
+# dry_b: D160 = 300 s, z = 18 °C — lecture Nicholson 2000 Fig. 1 (155 °C, ~10 min)
+KINETICS = {
+    'pyrolysis': {'mode': 'arrhenius', 'Ea': 236e3, 'A': 10**17.9,
+                  'src': 'Antal & Varhegyi 1998, Tab. 1 (Avicel, fit simultané)'},
+    'wet':       {'mode': 'dz', 'D_ref': 18.0,  'T_ref': 121.0+273.15, 'z': 10.0,
+                  'src': 'Nicholson et al. 2000, Fig. 1 p. 552 (Fox & Eder 1969)'},
+    'dry_a':     {'mode': 'dz', 'D_ref': 90.0,  'T_ref': 160.0+273.15, 'z': 20.0,
+                  'src': 'ISO 11138-4 (à confirmer)'},
+    'dry_b':     {'mode': 'dz', 'D_ref': 300.0, 'T_ref': 160.0+273.15, 'z': 18.0,
+                  'src': 'Nicholson et al. 2000, Fig. 1 (lecture de graphe)'},
+}
+
+def heat_flux(t, q_peak):
+    return q_peak * np.exp(-((t - T_PEAK) / SIGMA_T)**2)
+
+def _k_rate(kin, T):
+    p = KINETICS[kin]
+    if p['mode'] == 'arrhenius':
+        return p['A'] * np.exp(-p['Ea'] / (R_GAS * T))
+    return np.log(10) / p['D_ref'] * 10**((T - p['T_ref']) / p['z'])
+
+def solve(q_peak, mat, kin, eps=0.8, L=0.06, nx=400, t_end=T_END, dt=0.1,
+          n_picard=3):
+    """Conduction 1-D + dégradation. Retourne un dict de résultats."""
+    K, RHO_CP = MATERIALS[mat]['k'], MATERIALS[mat]['rho_cp']
+    dx = L / nx
+    Kr = K * dt / (RHO_CP * dx * dx)
+    T = np.full(nx, T0)
+    chi = np.ones(nx)
+    Ts = T0
+    Tmax = T.copy()
+    E_abs = 0.0    # énergie absorbée (eps*q_inc)
+    E_rad = 0.0    # énergie re-rayonnée
+    E_in  = 0.0    # énergie conduite dans le solide
+    t = 0.0
+    while t < t_end - 1e-12:
+        qinc = heat_flux(t, q_peak)
+        q_abs = eps * qinc
+        # --- Robin implicite (Picard) ---
+        for _ in range(n_picard):
+            den = 1.0 + 2 * eps * SIGMA * Ts**3 * dx / K
+            Aco = (dx / (2 * K)) * (q_abs + eps * SIGMA * (3 * Ts**4 + T0**4)) / den
+            Bco = 1.0 / den
+            a = np.full(nx, -Kr)
+            b = np.full(nx, 1.0 + 2 * Kr)
+            c = np.full(nx, -Kr)
+            d = T.copy()
+            b[0] = 1.0 + Kr + 2 * Kr * (1.0 - Bco)
+            d[0] = T[0] + 2 * Kr * Aco
+            b[-1] = 1.0 + Kr                      # arrière adiabatique
+            for i in range(1, nx):
+                w = a[i] / b[i-1]
+                b[i] -= w * c[i-1]
+                d[i] -= w * d[i-1]
+            Tn = np.empty(nx)
+            Tn[-1] = d[-1] / b[-1]
+            for i in range(nx-2, -1, -1):
+                Tn[i] = (d[i] - c[i] * Tn[i+1]) / b[i]
+            Ts = Aco + Bco * Tn[0]
+        T = Tn
+        q_cond = q_abs - eps * SIGMA * (Ts**4 - T0**4)
+        E_abs += q_abs * dt
+        E_rad += eps * SIGMA * (Ts**4 - T0**4) * dt
+        E_in  += q_cond * dt
+        chi *= np.exp(-_k_rate(kin, T) * dt)
+        Tmax = np.maximum(Tmax, T)
+        t += dt
+    E_stored = RHO_CP * dx * np.sum(T - T0)
+    x = (np.arange(nx) + 0.5) * dx
+    above = chi > 0.5
+    if above.all():
+        d50 = 0.0
+    elif not above.any():
+        d50 = None
+    else:
+        i0 = int(np.argmax(above))
+        i1 = i0 - 1
+        d50 = x[i1] + (0.5 - chi[i1]) * (x[i0] - x[i1]) / (chi[i0] - chi[i1])
+    closure = (E_in - E_stored) / E_in if E_in > 0 else 0.0
+    return {'d50': d50, 'Ts_max': float(Tmax.max()), 'T_max_back': float(Tmax[-1]),
+            'E_abs': E_abs, 'E_rad': E_rad, 'E_in': E_in, 'E_stored': E_stored,
+            'closure': closure, 'T_final_back': float(T[-1]),
+            'params': {'version': VERSION, 'date': time.strftime('%Y-%m-%d %H:%M:%S'),
+                       'q_peak': q_peak, 'mat': mat, 'kin': kin, 'eps': eps,
+                       'L': L, 'nx': nx, 't_end': t_end, 'dt': dt}}
+
+def save_csv(rows, path):
+    import csv
+    cols = ['q_kWm2', 'mat', 'kin', 'eps', 'L_mm', 'nx', 'dt_s', 'd50_mm',
+            'Ts_max_K', 'E_abs_MJm2', 'E_rad_MJm2', 'E_in_MJm2',
+            'E_stored_MJm2', 'closure_pct']
+    with open(path, 'w', newline='') as f:
+        w = csv.writer(f)
+        w.writerow(cols)
+        for r in rows:
+            res = r['res']
+            w.writerow([r['q']/1e3, r['mat'], r['kin'], r['eps'],
+                        r['L']*1e3, r['nx'], r['dt'],
+                        None if res['d50'] is None else round(res['d50']*1e3, 3),
+                        round(res['Ts_max'], 1),
+                        round(res['E_abs']/1e6, 4), round(res['E_rad']/1e6, 4),
+                        round(res['E_in']/1e6, 4), round(res['E_stored']/1e6, 4),
+                        round(res['closure']*100, 4)])
+
+if __name__ == '__main__':
+    import argparse
+    p = argparse.ArgumentParser()
+    p.add_argument('--q', type=float, default=3e5)
+    p.add_argument('--mat', default='SS')
+    p.add_argument('--kin', default='wet')
+    p.add_argument('--eps', type=float, default=0.8)
+    p.add_argument('--L', type=float, default=0.06)
+    p.add_argument('--nx', type=int, default=400)
+    p.add_argument('--dt', type=float, default=0.1)
+    args = p.parse_args()
+    res = solve(args.q, args.mat, args.kin, args.eps, args.L, args.nx, dt=args.dt)
+    print(json.dumps({k: (None if v is None else (round(v*1e3, 3) if k == 'd50' else round(v, 3)))
+                      for k, v in res.items() if k != 'params'}, indent=2))
+    print(json.dumps(res['params'], indent=2))
