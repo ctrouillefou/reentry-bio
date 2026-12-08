@@ -61,7 +61,7 @@ for mat in ('SS', 'Ti', 'Al'):
 print("\n[5] Grille de référence d50 (mm) — ε=0,8, L=60, nx=400, dt=0,1")
 print(f"    {'mat':>3} {'kin':>9} | {'q=100':>7} {'q=300':>7} {'q=500':>7}")
 for mat in ('SS', 'Ti', 'Al'):
-    for kin in ('pyrolysis', 'wet', 'dry_a', 'dry_b'):
+    for kin in ('pyrolysis', 'wet', 'dry', 'dry_a'):
         vals = []
         for q in (1e5, 3e5, 5e5):
             r = run(q=q, mat=mat, kin=kin)

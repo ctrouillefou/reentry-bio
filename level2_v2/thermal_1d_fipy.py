@@ -13,7 +13,7 @@ import sys, json, time, argparse
 from pathlib import Path
 from fipy import CellVariable, Grid1D, TransientTerm, DiffusionTerm, ImplicitSourceTerm
 
-VERSION = "thermal_1d_fipy v1.0 (Phase 2B, conventions v2.1)"
+VERSION = "thermal_1d_fipy v1.1 (Phase 2C, conventions v2.2)"
 
 R_GAS, SIGMA, T0 = 8.314, 5.67e-8, 293.15
 T_PEAK, SIGMA_T, T_END = 45.0, 15.0, 90.0
@@ -29,10 +29,10 @@ KINETICS = {
                   'src': 'Antal & Varhegyi 1998, Tab. 1 (Avicel, fit simultané)'},
     'wet':       {'mode': 'dz', 'D_ref': 18.0,  'T_ref': 121.0+273.15, 'z': 10.0,
                   'src': 'Nicholson et al. 2000, Fig. 1 p. 552 (Fox & Eder 1969)'},
+    'dry':       {'mode': 'dz', 'D_ref': 300.0, 'T_ref': 160.0+273.15, 'z': 18.0,
+                  'src': 'Nicholson et al. 2000, Fig. 1 (Fox & Eder 1969), nominal'},
     'dry_a':     {'mode': 'dz', 'D_ref': 90.0,  'T_ref': 160.0+273.15, 'z': 20.0,
-                  'src': 'ISO 11138-4 (à confirmer)'},
-    'dry_b':     {'mode': 'dz', 'D_ref': 300.0, 'T_ref': 160.0+273.15, 'z': 18.0,
-                  'src': 'Nicholson et al. 2000, Fig. 1 (lecture de graphe)'},
+                  'src': 'sensibilité secondaire (ISO 11138-4, à confirmer)'},
 }
 
 def heat_flux(t, q_peak):
@@ -95,7 +95,7 @@ def solve(q_peak, mat, kin, eps=0.8, L=0.06, nx=400, t_end=T_END, dt=0.1,
     closure = (E_in - E_stored) / E_in if E_in > 0 else 0.0
     return {'d50': d50, 'Ts_max': float(Tmax.max()), 'E_abs': E_abs,
             'E_rad': E_rad, 'E_in': E_in, 'E_stored': E_stored,
-            'closure': closure,
+            'closure': closure, 'resid_J': float(E_in - E_stored),
             'params': {'version': VERSION, 'date': time.strftime('%Y-%m-%d %H:%M:%S'),
                        'q_peak': q_peak, 'mat': mat, 'kin': kin, 'eps': eps,
                        'L': L, 'nx': nx, 't_end': t_end, 'dt': dt}}
