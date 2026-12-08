@@ -50,7 +50,7 @@ def main():
 
     # Annotations (sous les barres pour éviter le chevauchement avec le titre)
     for b, v in zip(bars, M_bio):
-        ax.text(b.get_x() + b.get_width()/2, v*0.5, f'{v:.2f}',
+        ax.text(b.get_x() + b.get_width()/2, v*0.9, f'{v:.2f}',
                 ha='center', va='top', fontsize=7, color='white')
 
     plt.tight_layout()
