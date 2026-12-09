@@ -21,10 +21,10 @@ tnp.MATERIALS['Kapton'] = {'k': 0.12,  'rho_cp': 1.55e6, 'alpha': 7.7e-8,
                            'name': 'Kapton polyimide (100HN)'}
 tnp.MATERIALS['Epoxy']  = {'k': 0.30,  'rho_cp': 1.56e6, 'alpha': 1.9e-7,
                            'name': 'Epoxy resin (generic)'}
-tnp.KINETICS['kapton'] = {'mode': 'arrhenius', 'Ea': 220e3, 'A': 1e14,
-                          'src': 'Lua & Su 2006, PDS 91:144-153 — nominal EXPLORATOIRE (valeurs PDF à confirmer)'}
-tnp.KINETICS['epoxy']  = {'mode': 'arrhenius', 'Ea': 170e3, 'A': 1e11,
-                          'src': 'littérature feu — EXPLORATOIRE'}
+tnp.KINETICS['kapton'] = {'mode': 'arrhenius', 'Ea': 350e3, 'A': 1e18,
+                          'src': 'Lua & Su 2006, Table 3 (isothermal R2/R3) — proxy 1er ordre (ordre réel 2,18)'}
+tnp.KINETICS['epoxy']  = {'mode': 'arrhenius', 'Ea': 200e3, 'A': 1e14,
+                          'src': 'Chen et al. 1996 / Qiao et al. 2020 (plage) — EXPLORATOIRE'}
 
 print("=== 3C-a : blindage polymère, spores humides, ε=0,8 (nx=400, dt=0,05) ===")
 print("  Convergence en épaisseur de domaine (revue GPT2001) :")
