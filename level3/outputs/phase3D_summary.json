@@ -19,55 +19,60 @@
       "sensibilité (a)"
     ]
   },
+  "states": "zero=all survive / front / censored=no 50% survival within domain",
+  "note": "scenario analysis, not experimental probability propagation; CSV stores 1-in-20 subsample, statistics use all draws",
   "results": {
     "SS_wet": {
-      "P_d50_zero": 0.3771,
-      "quantiles_mm": {
-        "0.05": 0.0,
-        "0.25": 0.0,
-        "0.5": 0.4200664743542679,
-        "0.75": 5.131584986616269,
-        "0.95": 10.413971955408577
+      "P_d50_zero": 0.3776,
+      "n_censored": 0,
+      "n_front": 12448,
+      "quantiles_mm_fronts_only": {
+        "q5": 0.04082590035088067,
+        "q50": 3.7192967716772873,
+        "q95": 11.157167926610885
       },
-      "mean_mm": 2.742005612016298,
-      "frac_front_extrapolated_Dz": 0.0
+      "mean_mm_fronts_only": 4.398080386537389,
+      "frac_front_extrapolated_Dz": 0.0,
+      "q50_mm_excluding_extrapolated": 3.7192967716772873
     },
     "Ti_wet": {
-      "P_d50_zero": 0.3093,
-      "quantiles_mm": {
-        "0.05": 0.0,
-        "0.25": 0.0,
-        "0.5": 1.9421276295396301,
-        "0.75": 9.845373413853933,
-        "0.95": 18.238330637819374
+      "P_d50_zero": 0.3099,
+      "n_censored": 0,
+      "n_front": 13802,
+      "quantiles_mm_fronts_only": {
+        "q5": 0.10590302198855794,
+        "q50": 6.57669144229855,
+        "q95": 19.17590974451038
       },
-      "mean_mm": 5.291406894420883,
-      "frac_front_extrapolated_Dz": 0.0
+      "mean_mm_fronts_only": 7.663984082624001,
+      "frac_front_extrapolated_Dz": 0.0,
+      "q50_mm_excluding_extrapolated": 6.57669144229855
     },
     "SS_dry": {
-      "P_d50_zero": 0.711,
-      "quantiles_mm": {
-        "0.05": 0.0,
-        "0.25": 0.0,
-        "0.5": 0.0,
-        "0.75": 0.09350777201763505,
-        "0.95": 3.71608012796083
+      "P_d50_zero": 0.7111,
+      "n_censored": 0,
+      "n_front": 5778,
+      "quantiles_mm_fronts_only": {
+        "q5": 0.024826501449861503,
+        "q50": 1.2800172206756526,
+        "q95": 5.283467276218029
       },
-      "mean_mm": 0.5260165400934875,
-      "frac_front_extrapolated_Dz": 0.13215
+      "mean_mm_fronts_only": 1.8175104977603924,
+      "frac_front_extrapolated_Dz": 1.0,
+      "q50_mm_excluding_extrapolated": NaN
     },
     "Ti_dry": {
-      "P_d50_zero": 0.6678,
-      "quantiles_mm": {
-        "0.05": 0.0,
-        "0.25": 0.0,
-        "0.5": 0.0,
-        "0.75": 0.8551648633117042,
-        "0.95": 7.7642381524252615
+      "P_d50_zero": 0.66775,
+      "n_censored": 0,
+      "n_front": 6645,
+      "quantiles_mm_fronts_only": {
+        "q5": 0.07368823889210088,
+        "q50": 3.2182100353880507,
+        "q95": 9.839285430916929
       },
-      "mean_mm": 1.2783825759245566,
-      "frac_front_extrapolated_Dz": 0.1579
+      "mean_mm_fronts_only": 3.8589316873452555,
+      "frac_front_extrapolated_Dz": 1.0,
+      "q50_mm_excluding_extrapolated": NaN
     }
-  },
-  "note": "scenario analysis, not experimental probability propagation"
+  }
 }

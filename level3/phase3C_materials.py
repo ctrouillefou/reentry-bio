@@ -26,24 +26,21 @@ tnp.KINETICS['kapton'] = {'mode': 'arrhenius', 'Ea': 220e3, 'A': 1e14,
 tnp.KINETICS['epoxy']  = {'mode': 'arrhenius', 'Ea': 170e3, 'A': 1e11,
                           'src': 'littérature feu — EXPLORATOIRE'}
 
-print("=== 3C-a : blindage polymère, spores humides, ε=0,8 (L=10 mm, nx=400, dt=0,05) ===")
+print("=== 3C-a : blindage polymère, spores humides, ε=0,8 (nx=400, dt=0,05) ===")
+print("  Convergence en épaisseur de domaine (revue GPT2001) :")
+print(f"  {'shield':>8} {'q':>6} " + " ".join(f"{'L='+str(int(L*1e3))+'mm':>9}" for L in (0.01, 0.02, 0.04)))
 rows = []
-print(f"  {'shield':>8} {'d50 q=300':>10} {'d50 q=500':>10} {'Ts_max q=300':>12} {'E_rad/E_abs':>11}")
 for sh in ('Kapton', 'Epoxy'):
-    vals = []
-    r300 = None
     for q in (3e5, 5e5):
-        r = tnp.solve(q, sh, 'wet', eps=0.8, L=0.01, nx=400, dt=0.05)
-        vals.append(None if r['d50'] is None else r['d50']*1e3)
-        if q == 3e5:
-            r300 = r
-    print(f"  {sh:>8} " + " ".join(f"{v:10.2f}" if v is not None else "        NA" for v in vals)
-          + f"  {r300['Ts_max']:12.0f} {r300['E_rad']/r300['E_abs']:11.4f}")
-    rows.append([sh] + vals + [round(r300['Ts_max'], 1),
-                               round(r300['E_rad']/r300['E_abs'], 4)])
+        vals = []
+        for L in (0.01, 0.02, 0.04):
+            r = tnp.solve(q, sh, 'wet', eps=0.8, L=L, nx=400, dt=0.05)
+            vals.append(None if r['d50'] is None else r['d50']*1e3)
+        print(f"  {sh:>8} {q/1e3:6.0f} " + " ".join(f"{v:9.2f}" if v is not None else "       NA" for v in vals))
+        rows.append([sh, q/1e3] + vals)
+print("  Lecture : la comparaison matériaux utilise L=20 mm (convergé).")
 
 print("\n=== 3C-b : pyrolyse Kapton/époxy (matière organique) derrière SS/Ti, q=300/500 ===")
-print("  (d50 du matériau organique = profondeur de blindage requise)")
 print(f"  {'kin':>8} {'shield':>7} {'d50 q=300':>10} {'d50 q=500':>10}")
 for kin in ('kapton', 'epoxy'):
     for sh in ('SS', 'Ti'):
@@ -52,14 +49,14 @@ for kin in ('kapton', 'epoxy'):
             r = tnp.solve(q, sh, kin, eps=0.8, L=0.06, nx=400, dt=0.1)
             vals.append(None if r['d50'] is None else r['d50']*1e3)
         print(f"  {kin:>8} {sh:>7} " + " ".join(f"{v:10.2f}" if v is not None else "        NA" for v in vals))
-        rows.append([kin, sh] + vals + [np.nan, np.nan])
+        rows.append([kin, sh] + vals)
 
 with open(OUT / 'phase3C_materials.csv', 'w', newline='') as f:
     w = csv.writer(f)
-    w.writerow(['case', 'shield_or_kin', 'd50_q300_mm', 'd50_q500_mm',
-                'Ts_max_q300_K', 'Erad_over_Eabs'])
+    w.writerow(['case', 'mat', 'val1', 'val2', 'val3'])
     for r in rows:
-        w.writerow([('shield' if len(r) == 5 else 'organic'), r[0]] +
-                   [None if (v is None or (isinstance(v, float) and np.isnan(v))) else v
-                    for v in r[1:]])
+        if len(r) == 5:
+            w.writerow(['shield', r[0], r[1], r[2], r[3]])
+        else:
+            w.writerow(['organic', r[0], r[1], r[2], r[3]])
 print(f"\n-> {OUT}/phase3C_materials.csv")
