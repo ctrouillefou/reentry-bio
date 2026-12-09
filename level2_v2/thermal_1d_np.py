@@ -64,7 +64,7 @@ def _k_rate(kin, T):
     return np.log(10) / p['D_ref'] * 10**((T - p['T_ref']) / p['z'])
 
 def solve(q_peak, mat, kin, eps=0.8, L=0.06, nx=400, t_end=T_END, dt=0.1,
-          n_picard=3, snap_times=None, track_depths=None):
+          n_picard=3, snap_times=None, track_depths=None, bc_right='adiab'):
     """Conduction 1-D + dégradation. Retourne un dict de résultats."""
     K, RHO_CP = MATERIALS[mat]['k'], MATERIALS[mat]['rho_cp']
     dx = L / nx
@@ -72,6 +72,7 @@ def solve(q_peak, mat, kin, eps=0.8, L=0.06, nx=400, t_end=T_END, dt=0.1,
     T = np.full(nx, T0)
     chi = np.ones(nx)
     Ts = T0
+    Ts_r = T0
     Tmax = T.copy()
     F = np.zeros(nx)        # dose cinétique par cellule : F = ∫ k(T) dt, S = exp(−F)
     snaps = {}              # profils T(x) aux instants demandés
@@ -95,13 +96,21 @@ def solve(q_peak, mat, kin, eps=0.8, L=0.06, nx=400, t_end=T_END, dt=0.1,
             d = T.copy()
             b[0] = 1.0 + Kr + 2 * Kr * (1.0 - Bco)
             d[0] = T[0] + 2 * Kr * Aco
-            b[-1] = 1.0 + Kr                      # arrière adiabatique
+            b[-1] = 1.0 + Kr                      # arrière adiabatique (défaut)
+            if bc_right == 'robin':                # 2e face chauffée (plaque finie)
+                den_r = 1.0 + 2 * eps * SIGMA * Ts_r**3 * dx / K
+                A_r = (dx / (2 * K)) * (q_abs + eps * SIGMA * (3 * Ts_r**4 + T0**4)) / den_r
+                B_r = 1.0 / den_r
+                b[-1] = 1.0 + Kr + 2 * Kr * (1.0 - B_r)
+                d[-1] = T[-1] + 2 * Kr * A_r
             ab = np.zeros((3, nx))
             ab[0, 1:] = -Kr                       # superdiagonale
             ab[1, :] = b                          # diagonale
             ab[2, :-1] = -Kr                      # sous-diagonale
             Tn = solve_banded((1, 1), ab, d)
             Ts = Aco + Bco * Tn[0]
+            if bc_right == 'robin':
+                Ts_r = A_r + B_r * Tn[-1]
         T = Tn
         q_cond = q_abs - eps * SIGMA * (Ts**4 - T0**4)
         E_abs += q_abs * dt

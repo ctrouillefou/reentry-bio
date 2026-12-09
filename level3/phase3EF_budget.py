@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 # ============================================================================
-# Phase 3E/3F — v2 (revue technique GPT2001, 2026-12-09)
-# Corrections :
-#  - géométrie plaque COHÉRENTE : d_f = Lc/10, V = Lc²·d_f = Lc³/10,
-#    m = ρ_f·Lc³/10, surface totale exposée A = 2Lc² + 4·Lc·d_f = 2,4Lc² ;
-#  - la survie n'utilise PLUS max(0, 1−2·d50/d_f) : on intègre le PROFIL LOCAL
-#    de survie S(x) du Level 2 sur l'épaisseur, chauffage deux faces :
-#    S_eff(Lc) = (1/d_f)·∫₀^{d_f} S(x)·S(d_f−x) dx ;
-#  - S_org : profil d'ablation (S=1 hors des couches δ_abl sous chaque face,
-#    pyrolyse non limitante) → S_eff,org = max(0, 1−2·δ_abl/d_f) ;
-#  - scénario f_org = 10⁻⁷ ajouté ; bioburden appliqué à toute la surface des
-#    fragments = hypothèse MAJORANTE (faces de fracture fraîches) — affichée.
-# Aucune conversion CFU ↔ masse.
+# Phase 3E/3F — v3 (revue finale GPT2001, 2026-12-09)
+# Correction majeure : la survie des spores est calculée sur la solution EXACTE
+# d'une PLAQUE FINIE chauffée sur ses DEUX faces (BC Robin des deux côtés) —
+# plus de composition de deux profils semi-infinis (fausse pour les plaques
+# minces : les deux fronts thermiques se recouvrent, et une plaque mince tend
+# vers l'équilibre radiatif uniforme ~1600 K → stérilisée).
+#   - d_f ≤ 2 mm : modèle lumped (capacité) — 2·(q_abs − εσ(T⁴−T_amb⁴)) ;
+#   - d_f > 2 mm : solveur Level 2, bc_right='robin' (domaine = épaisseur).
+# Les chants (4·Lc·d_f) sont traités avec la même survie moyenne que les faces
+# (hypothèse affichée). Budget organique : ablation géométrique deux faces,
+# δ_abl exploratoire. Bioburden sur toute la surface = MAJORANT affiché.
+# Aucune conversion CFU <-> masse.
 # ============================================================================
 import csv
 import numpy as np
@@ -32,10 +32,50 @@ D_ABL = 1e-3              # m, couche ablatée en surface — exploratoire
 Gg = 1e6                  # kg
 REENTRY_MASS = 11.0 * Gg  # kg/an [2]
 BIO = {'min': 1e4, 'logmean': 10**6.5, 'max': 1e9}   # CFU/m² [4]
+EPS = 0.8
+SIGMA, T0 = tnp.SIGMA, tnp.T0
 
-def size_dist(Lc_min):
-    """Plaque Lc×Lc×d_f, d_f = Lc/10 — géométrie interne cohérente."""
-    Lc = np.geomspace(Lc_min, 0.5, 300)
+LCG = np.geomspace(5e-3, 0.5, 90)
+
+# --- survie spores : PLAQUE FINIE, deux faces chauffées -----------------------
+def lumped(d_f, q_peak, mat):
+    """Plaque mince : T uniforme, implicite linéarisé (terme T⁴ raide).
+    dT/dt = 2[q_abs(t) − εσ(T⁴−T_amb⁴)]/(ρcₚ·d_f)"""
+    rho_cp = tnp.MATERIALS[mat]['rho_cp']
+    dt = 0.02
+    t = 0.0
+    T = T0
+    F = 0.0
+    c = 2.0 / (rho_cp * d_f)
+    while t < tnp.T_END - 1e-12:
+        q_abs = EPS * tnp.heat_flux(t, q_peak)
+        T3 = T**3
+        T = (T + dt * c * (q_abs + EPS * SIGMA * (3 * T3 * T + T0**4))) \
+            / (1.0 + dt * c * 4.0 * EPS * SIGMA * T3)
+        T = max(T, T0)
+        k = tnp._k_rate('wet', np.array([T]))[0]
+        F += k * dt
+        t += dt
+    return float(np.exp(-F))
+
+def plate_survival(mat, q_peak, Lc_max=0.5):
+    """S̄(d_f) = survie moyenne sur l'épaisseur, plaque finie deux faces."""
+    grid = np.geomspace(5e-3, Lc_max, 90)
+    out = np.empty(len(grid))
+    for i, Lc in enumerate(grid):
+        d_f = Lc / 10.0
+        if d_f <= 2e-3:
+            out[i] = lumped(d_f, q_peak, mat)
+        else:
+            alpha = tnp.MATERIALS[mat]['alpha']
+            dt_i = min(0.2, max(0.02, d_f**2 / (4 * alpha) * 0.5))
+            r = tnp.solve(q_peak, mat, 'wet', eps=EPS, L=d_f, nx=200, dt=dt_i,
+                          bc_right='robin')
+            out[i] = float(np.mean(r['chi']))
+    return grid, out
+
+def size_dist(Lc_min, Lc_max=0.5):
+    Lc = np.geomspace(Lc_min, Lc_max, 90)
     d_f = Lc / 10.0
     n_dens = Lc**(-2.6)
     m_frag = RHO_F * Lc**3 / 10.0
@@ -55,63 +95,54 @@ def size_dist(Lc_min):
     def S_mean_area(S):
         return float(np.trapezoid(n_dens * A_frag * S, Lc)
                      / np.trapezoid(n_dens * A_frag, Lc))
-    return dict(Lc=Lc, d_f=d_f, N=N, A_tot=A_tot, med_num=med_num,
-                med_mass=med_mass, med_area=med_area, S_mean_mass=S_mean_mass,
+    return dict(Lc=Lc, N=N, A_tot=A_tot, med_num=med_num, med_mass=med_mass,
+                med_area=med_area, S_mean_mass=S_mean_mass,
                 S_mean_area=S_mean_area)
 
-# --- profils locaux de survie S(x) (Level 2) ---------------------------------
-XG = np.linspace(0, 0.05, 2501)          # 0..50 mm, grille fine
-def spore_profile(mat, q):
-    r = tnp.solve(q, mat, 'wet', eps=0.8, L=0.06, nx=400, dt=0.1)
-    return np.interp(XG, r['x'], r['chi'])
-
-PROF = {('SS', 300): spore_profile('SS', 3e5),
-        ('SS', 500): spore_profile('SS', 5e5),
-        ('Ti', 300): spore_profile('Ti', 3e5)}
-
-def S_eff_profile(d_f, prof):
-    """∫₀^{d_f} S(x)·S(d_f−x) dx / d_f — chauffage deux faces."""
-    out = np.empty_like(d_f)
-    for i, dd in enumerate(d_f):
-        mask = XG <= dd
-        S_rev = np.interp(dd - XG[mask], XG, prof)
-        out[i] = np.trapezoid(prof[mask] * S_rev, XG[mask]) / dd
-    return out
-
-SCEN = [('SS wet, q=300', 'SS', 300, 4.6), ('SS wet, q=500', 'SS', 500, 12.4),
-        ('Ti wet, q=300', 'Ti', 300, 9.1)]
-F_ORG = {'f=1e-7 (bas)': 1e-7, 'f=1e-6 (films de surface)': 1e-6,
-         'f=1e-4 (moyen)': 1e-4, 'f=1e-3 (composites/payloads)': 1e-3}
-
-print("=== 3F v2 : distribution de tailles (plaque cohérente, NASA SBM) ===")
+print("=== 3F v3 : distribution de tailles (plaque cohérente, NASA SBM) ===")
 for Lc_min in (5e-3, 5e-2):
-    d = size_dist(Lc_min)
-    print(f"  Lc_min = {Lc_min*1e3:4.0f} mm : N(>Lc_min) = {d['N']:.2e} /Gg ; "
-          f"Lc médian (nb) = {d['med_num']*1e3:5.1f} mm ; (masse) = {d['med_mass']*1e3:5.0f} mm ; "
-          f"(surface) = {d['med_area']*1e3:5.0f} mm ; A_tot = {d['A_tot']:.2e} m²/Gg")
+    for Lc_max in (0.5, 2.0):
+        d = size_dist(Lc_min, Lc_max)
+        print(f"  Lc_min = {Lc_min*1e3:4.0f} mm, Lc_max = {Lc_max:4.1f} m : "
+              f"N(>Lc_min) = {d['N']:.2e} /Gg ; Lc médian (masse) = {d['med_mass']*1e3:5.0f} mm ; "
+              f"(surface) = {d['med_area']*1e3:5.0f} mm ; A_tot = {d['A_tot']:.2e} m²/Gg")
 
-print("\n=== 3E v2 : budgets PAR AN (11 Gg/an [2]) — profils de survie intégrés ===")
-print("  [hypothèse majorante : bioburden sur TOUTE la surface des fragments]")
+print("\n=== 3E v3 : survie plaques finies (deux faces) ===")
+SCEN = [('SS wet, q=300', 'SS', 3e5), ('SS wet, q=500', 'SS', 5e5),
+        ('Ti wet, q=300', 'Ti', 3e5)]
+for lab, mat, q in SCEN:
+    g, S = plate_survival(mat, q, Lc_max=2.0)
+    print(f"  {lab:>16} : S̄(d_f) = {S[0]:.3e} à Lc=5mm ; {float(np.interp(0.1, g, S)):.3f} à Lc=100mm ; "
+          f"{float(np.interp(0.3, g, S)):.3f} à Lc=300mm ; {float(np.interp(0.5, g, S)):.3f} à Lc=500mm ; "
+          f"{float(np.interp(1.0, g, S)):.3f} à Lc=1m ; {float(np.interp(2.0, g, S)):.3f} à Lc=2m")
+
+print("\n  -- Budget CFU (viabilité spores), PAR AN, 11 Gg/an [2] --")
+print("  [bioburden sur TOUTE la surface des fragments = MAJORANT ; chants traités\n"
+      "   comme les faces — hypothèses affichées]")
 cfu_rows = []
 for Lc_min in (5e-3, 5e-2):
-    d = size_dist(Lc_min)
-    for lab, mat, qkw, d50_ref in SCEN:
-        S_eff = S_eff_profile(d['d_f'], PROF[(mat, qkw)])
-        sbar = d['S_mean_area'](S_eff)
-        N_perGg = BIO['logmean'] * d['A_tot'] * sbar
-        print(f"  Lc_min={Lc_min*1e3:4.0f} mm | {lab:>16} : <S>_aire = {sbar:5.3f} ; "
-              f"{N_perGg:.2e} CFU/Gg ; {N_perGg*11:.2e} CFU/an "
-              f"[{N_perGg*11*BIO['min']/BIO['logmean']:.1e}, "
-              f"{N_perGg*11*BIO['max']/BIO['logmean']:.1e}]")
-        cfu_rows.append([Lc_min, lab, sbar, N_perGg * 11,
-                         N_perGg * 11 * BIO['min'] / BIO['logmean'],
-                         N_perGg * 11 * BIO['max'] / BIO['logmean']])
+    for Lc_max in (0.5, 2.0):
+        d = size_dist(Lc_min, Lc_max)
+        for lab, mat, q in SCEN:
+            g, S_full = plate_survival(mat, q, Lc_max=Lc_max)
+            S_int = np.interp(d['Lc'], g, S_full)
+            sbar = d['S_mean_area'](S_int)
+            N_perGg = BIO['logmean'] * d['A_tot'] * sbar
+            print(f"  Lc∈[{Lc_min*1e3:4.0f}mm,{Lc_max:4.1f}m] | {lab:>16} : <S>_aire = {sbar:6.4f} ; "
+                  f"{N_perGg:.2e} CFU/Gg ; {N_perGg*11:.2e} CFU/an "
+                  f"[{N_perGg*11*BIO['min']/BIO['logmean']:.1e}, "
+                  f"{N_perGg*11*BIO['max']/BIO['logmean']:.1e}]")
+            cfu_rows.append([Lc_min, Lc_max, lab, sbar, N_perGg * 11,
+                             N_perGg * 11 * BIO['min'] / BIO['logmean'],
+                             N_perGg * 11 * BIO['max'] / BIO['logmean']])
 
-print("  -- Budget massique organique --")
+print("  -- Budget massique organique (ablation deux faces) --")
 mass_rows = []
+F_ORG = {'f=1e-7 (bas)': 1e-7, 'f=1e-6 (films de surface)': 1e-6,
+         'f=1e-4 (moyen)': 1e-4, 'f=1e-3 (composites/payloads)': 1e-3}
 for Lc_min in (5e-3, 5e-2):
-    d = size_dist(Lc_min)
-    S_org = np.clip(1 - 2 * D_ABL / d['d_f'], 0, None)
+    d = size_dist(Lc_min, 0.5)
+    S_org = np.clip(1 - 2 * D_ABL / (d['Lc'] / 10.0), 0, None)
     S_org_m = d['S_mean_mass'](S_org)
     for lab, f_org in F_ORG.items():
         M_init = f_org * REENTRY_MASS
@@ -123,15 +154,16 @@ for Lc_min in (5e-3, 5e-2):
 print("  -- Sensibilité à l'épaisseur ablatée δ_abl (Lc_min=5 mm) --")
 for dab in (0.5e-3, 1e-3, 2e-3, 5e-3):
     d = size_dist(5e-3)
-    S_org = np.clip(1 - 2 * dab / d['d_f'], 0, None)
+    S_org = np.clip(1 - 2 * dab / (d['Lc'] / 10.0), 0, None)
     print(f"    δ_abl = {dab*1e3:4.1f} mm : <S_org>_masse = {d['S_mean_mass'](S_org):5.3f}")
 
 with open(OUT / 'phase3EF_budget.csv', 'w', newline='') as f:
     w = csv.writer(f)
-    w.writerow(['type', 'Lc_min_mm', 'scenario', 'S_mean', 'value1', 'value2', 'value3'])
+    w.writerow(['type', 'Lc_min_mm', 'Lc_max_m', 'scenario', 'S_mean', 'value1',
+                'value2', 'value3'])
     for r in cfu_rows:
-        w.writerow(['CFU_yr', r[0]*1e3, r[1], round(r[2], 4), f"{r[3]:.3e}",
-                    f"{r[4]:.3e}", f"{r[5]:.3e}"])
+        w.writerow(['CFU_yr', r[0]*1e3, r[1], r[2], round(r[3], 6), f"{r[4]:.3e}",
+                    f"{r[5]:.3e}", f"{r[6]:.3e}"])
     for r in mass_rows:
         w.writerow(['mass_kg_yr', r[0]*1e3, '', round(r[4], 4), round(r[2], 2),
                     round(r[3], 2), ''])
@@ -140,15 +172,15 @@ with open(OUT / 'phase3EF_budget.csv', 'w', newline='') as f:
 fig, axes = plt.subplots(1, 2, figsize=(8.8, 3.6))
 ax = axes[0]
 x = np.arange(3)
-for i, Lc_min in enumerate((5e-3, 5e-2)):
-    vals = [r[3] for r in cfu_rows if r[0] == Lc_min]
-    lo = [r[4] for r in cfu_rows if r[0] == Lc_min]
-    hi = [r[5] for r in cfu_rows if r[0] == Lc_min]
+for i, Lc_max in enumerate((0.5, 2.0)):
+    vals = [r[4] for r in cfu_rows if r[1] == Lc_max and r[0] == 5e-3]
+    lo = [r[5] for r in cfu_rows if r[1] == Lc_max and r[0] == 5e-3]
+    hi = [r[6] for r in cfu_rows if r[1] == Lc_max and r[0] == 5e-3]
     err = np.array([[vals[j] - lo[j], hi[j] - vals[j]] for j in range(3)]).T
     ax.bar(x + 0.19 * i - 0.095, vals, width=0.19, yerr=err, capsize=2.5,
            color=['#0072B2', '#D55E00'][i], alpha=0.85,
-           label=f'Lc ≥ {Lc_min*1e3:.0f} mm')
-ax.set_yscale('log'); ax.set_ylim(1e6, 1e19)
+           label=f'Lc ≤ {Lc_max:4.1f} m')
+ax.set_yscale('log'); ax.set_ylim(1e0, 1e15)
 ax.set_xticks(x); ax.set_xticklabels(['SS, 300', 'SS, 500', 'Ti, 300'], fontsize=7)
 ax.set_ylabel('$N_{surv}$ (CFU yr$^{-1}$)')
 ax.set_title('(a) Biological budget (viable spores)', fontsize=9)
