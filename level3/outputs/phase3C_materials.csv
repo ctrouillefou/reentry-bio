@@ -1,0 +1,7 @@
+case,shield_or_kin,d50_q300_mm,d50_q500_mm,Ts_max_q300_K,Erad_over_Eabs
+shield,Kapton,4.8291340636283815,5.213702859921789,1367.5,0.6332
+shield,Epoxy,7.403220807472181,8.354835987304051,1268.0,0.4604
+organic,kapton,SS,0.0,0.0,,
+organic,kapton,Ti,0.0,0.0,,
+organic,epoxy,SS,0.0,0.0,,
+organic,epoxy,Ti,0.0,0.0,,

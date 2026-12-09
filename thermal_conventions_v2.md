@@ -153,12 +153,13 @@
 - Fox & Eder 1969 : source primaire des données de la Fig. 1 de Nicholson
   (réf. 47) — à citer directement dans le manuscrit.
 
-## 11. Phase 3 — feu vert conditionnel (GPT2001, 2026-12-08)
+## 11. Phase 3 — feu vert conditionnel (GPT2001, 2026-12-08) — EXÉCUTÉE 2026-12-09
 | Étape | Travail | Statut |
 |---|---|---|
 | 3A | Définition de la dose vérifiée (code–équations) | FAIT (v2.3) |
 | 3B | Hiérarchie L1/L2 testée champ par champ (ΔT) | FAIT (v2.3) |
-| 3C | Kapton et époxy (propriétés + cinétiques documentées ou explicitement exploratoires) | à faire |
-| 3D | Monte-Carlo ε, D_ref, z, q_peak (corrélations D_ref/z traitées) | à faire |
-| 3E | Budget CFU et budget massique SÉPARÉS (pas de conversion dimensionnellement fausse) | à faire |
-| 3F | Distribution de tailles de fragments (hypothèses explicites) | à faire |
+| 3C | Kapton et époxy (propriétés constantes + cinétiques exploratoires, Lua & Su 2006) | FAIT — level3/phase3C_materials.py |
+| 3D | Monte-Carlo ε × q × scénarios D/z corrélés (N=20000, surface de réponse L2) | FAIT — level3/phase3D_montecarlo.py |
+| 3E | Budget CFU et budget massique SÉPARÉS (aucune conversion CFU↔masse) | FAIT — level3/phase3EF_budget.py |
+| 3F | Distribution de tailles (NASA SBM, nombre/masse/surface séparés) | FAIT — level3/phase3EF_budget.py |
+| Synthèse | Rapport consolidé + Fig. 5 (budgets) + Fig. 8 (distributions d50) | FAIT — level3/REPORT.md |

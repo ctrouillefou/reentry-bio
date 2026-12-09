@@ -1,0 +1,73 @@
+{
+  "N": 20000,
+  "eps_dist": "triangular(0.5,0.8,0.95)",
+  "q_dist": "log-uniform [100,500] kW/m2",
+  "dry_scenarios": {
+    "0": [
+      300.0,
+      18.0,
+      "nominal (b)"
+    ],
+    "1": [
+      354.0,
+      18.1,
+      "fit central Nicholson"
+    ],
+    "2": [
+      90.0,
+      20.0,
+      "sensibilité (a)"
+    ]
+  },
+  "results": {
+    "SS_wet": {
+      "P_d50_zero": 0.3771,
+      "quantiles_mm": {
+        "0.05": 0.0,
+        "0.25": 0.0,
+        "0.5": 0.4200664743542679,
+        "0.75": 5.131584986616269,
+        "0.95": 10.413971955408577
+      },
+      "mean_mm": 2.742005612016298,
+      "frac_front_extrapolated_Dz": 0.0
+    },
+    "Ti_wet": {
+      "P_d50_zero": 0.3093,
+      "quantiles_mm": {
+        "0.05": 0.0,
+        "0.25": 0.0,
+        "0.5": 1.9421276295396301,
+        "0.75": 9.845373413853933,
+        "0.95": 18.238330637819374
+      },
+      "mean_mm": 5.291406894420883,
+      "frac_front_extrapolated_Dz": 0.0
+    },
+    "SS_dry": {
+      "P_d50_zero": 0.711,
+      "quantiles_mm": {
+        "0.05": 0.0,
+        "0.25": 0.0,
+        "0.5": 0.0,
+        "0.75": 0.09350777201763505,
+        "0.95": 3.71608012796083
+      },
+      "mean_mm": 0.5260165400934875,
+      "frac_front_extrapolated_Dz": 0.13215
+    },
+    "Ti_dry": {
+      "P_d50_zero": 0.6678,
+      "quantiles_mm": {
+        "0.05": 0.0,
+        "0.25": 0.0,
+        "0.5": 0.0,
+        "0.75": 0.8551648633117042,
+        "0.95": 7.7642381524252615
+      },
+      "mean_mm": 1.2783825759245566,
+      "frac_front_extrapolated_Dz": 0.1579
+    }
+  },
+  "note": "scenario analysis, not experimental probability propagation"
+}
