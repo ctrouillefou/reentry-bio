@@ -1,0 +1,24 @@
+{
+  "creators": [
+    {
+      "name": "Trouillefou, Christophe M.",
+      "affiliation": "Lycée Français Blaise Pascal, Lubumbashi, Democratic Republic of the Congo",
+      "orcid": ""
+    }
+  ],
+  "title": "REENTRY-BIO: thermal survivability of organic and biological material during atmospheric re-entry of space debris",
+  "description": "Scripts and data reproducing the coupled heat-transfer and reactive-transport framework of the article \"Thermal survivability of organic and biological material during atmospheric re-entry of space debris\" (REENTRY-BIO, Article 1). Contains the locked thermal conventions (thermal_conventions_v2.md), the analytical Level-1 reference (level1_convolution.py), the Level-2 solvers (thermal_1d_np.py, thermal_1d_fipy.py) and the campaign scripts (phase2b, phase3AB, phase3C, phase3D, phase3EF) generating all reported survival fronts, energy balances and Monte-Carlo statistics. Preprint: ESS Open Archive (DOI to be added); under consideration at Advances in Space Research (transferred from Icarus).",
+  "keywords": [
+    "space debris",
+    "atmospheric re-entry",
+    "spore thermal inactivation",
+    "pyrolysis",
+    "planetary protection",
+    "lithopanspermia"
+  ],
+  "license": "MIT",
+  "access_right": "open",
+  "upload_type": "software",
+  "language": "eng",
+  "version": "1.0.0"
+}
